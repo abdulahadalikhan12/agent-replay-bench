@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compare recorded AI agent sessions and find regressions in tool calls, context recovery, and token budgets.">
+  <title>Agent Replay Bench</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to replay</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">↳</span> Agent Replay Bench</a>
+      <a class="source-link" href="https://github.com/abdulahadalikhan12/agent-replay-bench">Source on GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main class="shell" id="main">
+    <div class="intro">
+      <h1>Replay an agent session.</h1>
+      <p>Compare a known-good trace with a changed run. See exactly which events broke a check, and how token use changed.</p>
+    </div>
+    <div class="workspace">
+      <aside class="sidebar" aria-label="Trace inputs">
+        <div class="sidebar-section">
+          <h2>Example scenarios</h2>
+          <div id="scenarios" class="scenarios"></div>
+        </div>
+        <details class="sidebar-section import">
+          <summary>Import or export traces</summary>
+          <p>Open a Pi v3 session (.jsonl) or a normalized trace (.json). Files stay in this browser.</p>
+          <label for="target">Load into</label>
+          <select id="target">
+            <option value="candidate">Candidate</option>
+            <option value="baseline">Baseline</option>
+          </select>
+          <input type="file" id="trace-file" accept=".json,.jsonl" aria-label="Open a trace file" aria-describedby="import-status">
+          <a class="sample-link" href="./examples/branched-session.jsonl" download>Download sample Pi session</a>
+          <p id="import-status" role="status"></p>
+          <button class="text-button" type="button" id="export-trace">Download comparison ↓</button>
+        </details>
+      </aside>
+      <section class="result" aria-labelledby="scenario-title">
+        <div class="result-header">
+          <div>
+            <h2 id="scenario-title">Loading trace…</h2>
+            <p id="scenario-description"></p>
+          </div>
+          <span id="verdict" class="badge" role="status" aria-live="polite"></span>
+        </div>
+        <div class="metrics" id="metrics" aria-label="Token usage and regression summary"></div>
+        <div class="panel">
+          <div class="panel-heading"><h3>Evaluation checks</h3></div>
+          <div class="table-container">
+            <table>
+              <thead><tr><th scope="col">Check</th><th scope="col">Baseline</th><th scope="col">Candidate</th></tr></thead>
+              <tbody id="checks"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel timeline-panel">
+          <div class="panel-heading">
+            <h3>Event timeline</h3>
+            <label class="select-label" for="trace-view">Show
+              <select id="trace-view">
+                <option value="candidate">Candidate</option>
+                <option value="baseline">Baseline</option>
+              </select>
+            </label>
+          </div>
+          <p id="trace-label" class="trace-label"></p>
+          <ol id="timeline" class="timeline"></ol>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="shell site-footer">Recorded traces · Deterministic checks · Zero model calls</footer>
+  <noscript>This replay tool needs JavaScript to evaluate traces in your browser.</noscript>
+</body>
+</html>
