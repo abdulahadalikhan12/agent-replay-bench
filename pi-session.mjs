@@ -92,19 +92,28 @@ export function parsePiSession(text, { leafId } = {}) {
   const aliases = new Map();
   const branch = activeBranch(entries, leafId ?? entries.at(-1).id);
   const positions = new Map(branch.map((entry, index) => [entry.id, index]));
+  const rawEventStarts = new Array(branch.length);
   for (const [index, entry] of branch.entries()) {
     const id = "entry-" + (index + 1);
+    rawEventStarts[index] = events.length;
     if (entry.type === "message") appendMessage(events, aliases, id, entry.message);
     if (entry.type === "usage") appendUsage(events, id, entry.usage, "Auxiliary model token usage");
     if (entry.type === "branch_summary") appendUsage(events, id, entry.usage, "Branch summary token usage");
     if (entry.type === "compaction") {
       const keptIndex = positions.get(entry.firstKeptEntryId);
-      if (keptIndex === undefined || keptIndex > index) {
-        throw new Error("Pi compaction kept boundary is outside the selected branch.");
-      }
-      events.push({ id, type: "assistant", summary: keptIndex === index
-        ? "Context compacted · no previous entries explicitly retained"
-        : "Context compacted · retained from entry " + (keptIndex + 1) });
+      // firstKeptEntryId identifies a raw Pi entry. rawEventStarts maps it to
+      // the first normalized event emitted for that entry (or the next event
+      // if Pi metadata produced no normalized event). A malformed raw pointer
+      // becomes an out-of-range normalized boundary for the evaluator to flag.
+      const firstKeptEventIndex = keptIndex === undefined || keptIndex > index
+        ? events.length + 1
+        : rawEventStarts[keptIndex];
+      events.push({
+        id,
+        type: "compaction",
+        summary: "Pi compaction boundary",
+        firstKeptEventIndex,
+      });
       appendUsage(events, id, entry.usage, "Compaction token usage");
     }
   }

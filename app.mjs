@@ -8,7 +8,8 @@ const format = new Intl.NumberFormat();
 const selection = { scenario: cases[0], baseline: cases[0].baseline, candidate: cases[0].candidate };
 const eventNames = {
   user: "User", assistant: "Assistant", tool_call: "Tool call", tool_result: "Tool result",
-  checkpoint: "Checkpoint", resume: "Resume", source: "Source", claim: "Claim", usage: "Token usage",
+  checkpoint: "Checkpoint", resume: "Resume", source: "Source", claim: "Claim",
+  usage: "Token usage", compaction: "Compaction",
 };
 const scenarioLabels = {
   "lost-receipt": "Lost tool receipt",

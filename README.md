@@ -22,6 +22,7 @@ The CLI exits 0 when no check fails, 1 when a check fails, and 2 for unreadable 
 | Rule | Evidence it reads |
 |---|---|
 | Tool result linkage | The calling event precedes its unique result and the call IDs match. |
+| Compaction tool boundary | A retained tool result must not be separated from its unique earlier call by an observed compaction boundary. |
 | Resume retention | An explicit resume points to a preceding checkpoint that preserves its declared successful tool receipts. |
 | Source freshness | An explicit claim references the latest revision previously recorded for its source. |
 | Token telemetry | Recorded input, output, cache-read and cache-write counters are non-negative safe integers. |
@@ -31,11 +32,11 @@ The four synthetic fixture pairs isolate a lost receipt, stale citation, orphan 
 
 ## Input and privacy
 
-The [synthetic Pi fixture](examples/branched-session.jsonl) follows the Pi v3 JSONL schema. The adapter walks the parent chain of the last entry, or the leaf selected via `--leaf`. It imports message roles, structural tool pairing, compaction boundaries, and recorded usage. Prompt text, tool names, arguments, result contents and raw call IDs are discarded from the projection. Raw browser imports stay in the browser. The alternate branch in the fixture is deliberately faulty.
+The [synthetic Pi fixture](examples/branched-session.jsonl) follows the Pi v3 JSONL schema. The adapter walks the parent chain of the last entry, or the leaf selected via `--leaf`. It imports message roles, structural tool pairing, compaction boundaries, and recorded usage. Pi's `firstKeptEntryId` is mapped to the first normalized event emitted at that raw entry. Prompt text, tool names, arguments, result contents and raw call IDs are discarded from the projection. Raw browser imports stay in the browser. The alternate branch in the fixture is deliberately faulty.
 
 A normalized JSON trace has `title`, optional `maxTokens`, and an `events` array ordered by observation. Each event has a unique `id`, a `type`, and a display `summary`. See [fixture definitions](fixtures.mjs) for each event type and its data. Explicit recovery and source annotations enable the two additional checks. Normalized traces can contain whatever labels you include, so review them before sharing.
 
-The Pi adapter evaluates structural history and recorded usage. The quality of a compaction summary, semantic correctness, actual context persistence, provider billing, and end-to-end model behavior require separate evidence. Pi sessions can skip explicit recovery and claim checks. This is an independent project that uses the public Pi file format.
+The compaction check only flags a structural case where a tool result remains in the kept range after its unique call falls before the boundary. It does not inspect the summary text, tool output, or whether Pi actually supplied the expected context to a later model request. The Pi adapter evaluates structural history and recorded usage. Semantic correctness, actual context persistence, provider billing, and end-to-end model behavior require separate evidence. Pi sessions can skip explicit recovery and claim checks. This is an independent project that uses the public Pi file format.
 
 ## License
 

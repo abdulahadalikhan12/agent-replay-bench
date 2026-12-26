@@ -15,6 +15,7 @@ const EVENT_TYPES = new Set([
   "source",
   "claim",
   "usage",
+  "compaction",
 ]);
 
 export class TraceInputError extends Error {
@@ -336,6 +337,96 @@ function evaluateSourceClaims(events) {
   );
 }
 
+// Range-add / point-query index. A retained result covers every boundary after
+// its unique call through the result itself. Insert only as results are seen,
+// so a compaction query can only observe results preceding that boundary.
+class RangeWitnessIndex {
+  constructor(eventCount) {
+    let size = 1;
+    while (size < Math.max(1, eventCount)) size *= 2;
+    this.size = size;
+    this.witnessByNode = new Array(size * 2);
+  }
+
+  add(start, end, witness) {
+    let left = start + this.size;
+    let right = end + this.size + 1;
+    while (left < right) {
+      if (left % 2 === 1) this.witnessByNode[left++] ??= witness;
+      if (right % 2 === 1) this.witnessByNode[--right] ??= witness;
+      left = Math.floor(left / 2);
+      right = Math.floor(right / 2);
+    }
+  }
+
+  at(index) {
+    for (let node = this.size + index; node > 0; node = Math.floor(node / 2)) {
+      if (this.witnessByNode[node]) return this.witnessByNode[node];
+    }
+    return undefined;
+  }
+}
+
+function evaluateCompactionToolBoundary(events, calls) {
+  const compactionCount = events.reduce((count, event) => count + Number(event.type === "compaction"), 0);
+  if (compactionCount === 0) {
+    return check(
+      "compaction-tool-boundary",
+      "Compaction tool boundary",
+      "skip",
+      "No compaction boundaries were recorded.",
+    );
+  }
+
+  const witnesses = new RangeWitnessIndex(events.length);
+  const issues = [];
+  events.forEach((event, index) => {
+    if (event.type === "tool_result") {
+      const callEntries = calls.get(event.callId) ?? [];
+      if (callEntries.length === 1 && callEntries[0].index < index) {
+        const call = callEntries[0];
+        // For boundary k, callIndex < k <= resultIndex means the call was
+        // summarized away while its result remains explicitly in context.
+        witnesses.add(call.index + 1, index, { callEvent: call.event, resultEvent: event });
+      }
+      return;
+    }
+    if (event.type !== "compaction") return;
+
+    const boundary = event.firstKeptEventIndex;
+    if (!Number.isSafeInteger(boundary) || boundary < 0 || boundary > index) {
+      issues.push({
+        ids: [event.id],
+        detail: `Compaction ${JSON.stringify(event.id)} has invalid firstKeptEventIndex ${JSON.stringify(boundary)}; expected an integer from 0 through its current event index ${index}.`,
+      });
+      return;
+    }
+    const witness = witnesses.at(boundary);
+    if (witness) {
+      issues.push({
+        ids: [event.id, witness.callEvent.id, witness.resultEvent.id],
+        detail: `Compaction ${JSON.stringify(event.id)} retains tool result ${JSON.stringify(witness.resultEvent.id)} at its boundary while the unique call ${JSON.stringify(witness.callEvent.id)} is before the retained range.`,
+      });
+    }
+  });
+
+  if (issues.length === 0) {
+    return check(
+      "compaction-tool-boundary",
+      "Compaction tool boundary",
+      "pass",
+      `All ${compactionCount} compaction boundary/boundaries are valid; no retained result was separated from its unique earlier call.`,
+    );
+  }
+  return check(
+    "compaction-tool-boundary",
+    "Compaction tool boundary",
+    "fail",
+    issues.map((issue) => issue.detail).join(" "),
+    issues.flatMap((issue) => issue.ids),
+  );
+}
+
 const TOKEN_FIELDS = ["input", "output", "cacheRead", "cacheWrite"];
 
 function evaluateUsage(trace) {
@@ -431,6 +522,7 @@ export function evaluateTrace(trace) {
   return {
     checks: [
       evaluateToolLinks(trace.events, calls),
+      evaluateCompactionToolBoundary(trace.events, calls),
       evaluateResumeRetention(trace.events, calls),
       evaluateSourceClaims(trace.events),
       ...telemetry.checks,

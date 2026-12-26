@@ -149,6 +149,11 @@ test("cap is skipped when telemetry is absent and enforced when it is present", 
   assert.deepEqual(checkById(over, "token-budget").eventIds, ["usage-over"]);
 });
 
+test("compaction boundary is skipped when no compaction event was observed", () => {
+  const result = evaluateTrace({ title: "No compaction", events: [] });
+  assert.equal(checkById(result, "compaction-tool-boundary").status, "skip");
+});
+
 test("malformed traces throw actionable input errors", () => {
   assert.throws(
     () => evaluateTrace({ title: "Bad trace", events: [{ id: "one", type: "tool_call", callId: "x" }] }),
